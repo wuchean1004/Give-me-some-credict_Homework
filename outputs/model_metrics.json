@@ -1,0 +1,24 @@
+{
+  "generated_on": "2026-06-21",
+  "train_rows": 150000,
+  "test_rows": 101503,
+  "feature_count": 10,
+  "positive_rate": 0.06684,
+  "best_cv_roc_auc": 0.8639367861429449,
+  "holdout_roc_auc": 0.8685634636395259,
+  "holdout_rows": 30000,
+  "best_params": {
+    "min_samples_leaf": 50,
+    "max_leaf_nodes": 15,
+    "learning_rate": 0.03,
+    "l2_regularization": 5.0,
+    "class_weight": null
+  },
+  "missing_values": {
+    "MonthlyIncome": 29731,
+    "NumberOfDependents": 3924
+  },
+  "submission_rows": 101503,
+  "submission_probability_min": 0.0033777754449913636,
+  "submission_probability_max": 0.8422037287147238
+}

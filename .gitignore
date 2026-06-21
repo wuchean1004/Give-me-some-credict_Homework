@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Kaggle competition data (download separately)
+data/*.csv
+data/*.xls
+data/*.xlsx
+data/*.zip
+!data/README.md
+
+# Local/editor files
+.DS_Store
+Thumbs.db
+.vscode/

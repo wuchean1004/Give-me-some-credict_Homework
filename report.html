@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Give Me Some Credit：信用違約風險模型</title>
+  <style>
+    :root { --surface:#FCFCFD; --panel:#FFFFFF; --ink:#1F2430; --muted:#6F768A; --line:#E6E8F0; --blue:#5477C4; }
+    * { box-sizing:border-box; }
+    html, body { max-width:100%; overflow-x:hidden; }
+    body { font-family:"Segoe UI","Microsoft JhengHei",sans-serif; margin:0; background:var(--surface); color:var(--ink); }
+    main { width:100%; max-width:980px; margin:0 auto; padding:48px 22px 72px; }
+    header, section { margin-bottom:42px; }
+    h1 { font-size:38px; letter-spacing:-.02em; margin:0 0 12px; }
+    h2 { font-size:25px; margin:0 0 14px; }
+    h3 { font-size:19px; margin:28px 0 10px; }
+    h1, h2, h3, p, li, code { overflow-wrap:anywhere; word-break:break-word; }
+    p, li { line-height:1.75; }
+    .eyebrow { color:var(--blue); font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+    .summary { font-size:18px; max-width:820px; }
+    .metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin:24px 0; }
+    .metric { min-width:0; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px; }
+    .metric strong { display:block; font-size:25px; margin-bottom:5px; }
+    .metric span { color:var(--muted); font-size:13px; }
+    figure { max-width:100%; overflow:hidden; margin:24px 0 10px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:14px; }
+    figure img { width:100%; max-width:100%; height:auto; display:block; border-radius:10px; }
+    figcaption { color:var(--muted); font-size:14px; line-height:1.55; padding:8px 6px 2px; }
+    pre { max-width:100%; overflow-x:auto; background:#F4F5F7; padding:16px; border-radius:12px; border:1px solid var(--line); }
+    code { font-family:Consolas,"SFMono-Regular",monospace; }
+    .note { border-left:4px solid #A3BEFA; padding:12px 16px; background:#EAF1FE; border-radius:0 10px 10px 0; }
+    a { color:#2E4780; }
+    @media (max-width:760px) {
+      main { padding:34px 16px 56px; }
+      .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+      .metric { padding:14px; }
+      .metric strong { font-size:22px; }
+      h1 { font-size:30px; }
+      figure { padding:8px; }
+    }
+  </style>
+</head>
+<body>
+  <main data-report-audience="technical">
+    <header data-contract-section="title">
+      <div class="eyebrow">Machine-learning portfolio</div>
+      <h1>Give Me Some Credit：信用違約風險模型</h1>
+      <p>以分層驗證與 ROC-AUC 為核心，建立可重現、可直接提交 Kaggle 的違約風險排序模型。</p>
+    </header>
+
+    <section data-contract-section="technical-summary">
+      <h2>技術摘要</h2>
+      <p class="summary"><strong>HistGradientBoosting 在 30,000 筆未參與調參的留出資料上達到 0.8686 ROC-AUC。</strong>模型以 10 個信用與人口特徵排序未來兩年內的嚴重逾期風險，並直接支援資料中的缺失值。</p>
+      <div class="metrics">
+        <div class="metric"><strong>150,000</strong><span>訓練樣本</span></div>
+        <div class="metric"><strong>6.684%</strong><span>嚴重逾期正類比例</span></div>
+        <div class="metric"><strong>0.8639</strong><span>最佳 3-fold CV AUC</span></div>
+        <div class="metric"><strong>0.8686</strong><span>留出驗證 AUC</span></div>
+      </div>
+      <p class="note">這是一個預測性排序結果，不代表因果效果，也不代表輸出的機率已完成校準。Kaggle leaderboard 分數需由帳號持有人實際上傳後確認。</p>
+    </section>
+
+    <section data-contract-section="key-findings">
+      <h2>0.8686 AUC 顯示模型具有穩定排序能力</h2>
+      <p>留出 AUC 比訓練集內交叉驗證高約 0.0046，兩者方向一致且差距小。ROC 曲線在大部分門檻上明顯高於隨機排序基準，支持以此模型產生 Kaggle submission。</p>
+      <figure>
+        <img src="assets/roc_curve.png" alt="留出驗證 ROC 曲線">
+        <figcaption>分層保留 20% 訓練資料作最終驗證；參數搜尋只使用其餘 80%。</figcaption>
+      </figure>
+
+      <h3>類別不平衡使 Accuracy 失去選模意義</h3>
+      <p>正類僅占 6.684%；若全部預測為未嚴重逾期，Accuracy 仍會很高。因此本專案從交叉驗證、留出評估到 Kaggle 輸出都聚焦於 ROC-AUC 與預測機率。</p>
+      <figure>
+        <img src="assets/target_distribution.png" alt="目標類別分布">
+        <figcaption>正類為未來兩年內發生嚴重逾期的借款人。</figcaption>
+      </figure>
+
+      <h3>缺失值集中於月收入與扶養人數</h3>
+      <p><code>MonthlyIncome</code> 缺失 29,731 筆，約占 19.82%；<code>NumberOfDependents</code> 缺失 3,924 筆。模型原生處理 NaN，因此沒有為方便而刪除近兩成訓練資料。</p>
+      <figure>
+        <img src="assets/missing_values.png" alt="各特徵缺失比例">
+        <figcaption>缺失比例以 150,000 筆訓練資料為分母，其餘八個模型特徵沒有缺失值。</figcaption>
+      </figure>
+
+      <h3>模型最依賴的特徵包括 循環信用額度使用率、30–59 天逾期次數與90 天以上逾期次數</h3>
+      <p>Permutation importance 衡量打亂單一特徵後驗證 AUC 的平均下降幅度。它有助於理解模型依賴哪些訊號，但高度相關特徵會互相分攤重要度，且這不是因果解釋。</p>
+      <figure>
+        <img src="assets/permutation_importance.png" alt="Permutation importance">
+        <figcaption>每個特徵重複打亂五次，每次使用 10,000 筆留出樣本；誤差線表示重複打亂的標準差。</figcaption>
+      </figure>
+    </section>
+
+    <section data-contract-section="scope-data-and-metric-definitions">
+      <h2>資料範圍與指標定義</h2>
+      <ul>
+        <li><strong>訓練母體：</strong>150,000 位借款人；每列一位借款人，共 10 個模型特徵。</li>
+        <li><strong>目標：</strong><code>SeriousDlqin2yrs = 1</code> 表示未來兩年內發生 90 天以上嚴重逾期。</li>
+        <li><strong>測試母體：</strong>101,503 位借款人，只提供特徵、不提供目標。</li>
+        <li><strong>ROC-AUC：</strong>隨機抽取一位正類與一位負類時，模型將正類排在較高風險的機率；0.5 為隨機排序。</li>
+        <li><strong>Submission：</strong>每個測試 Id 對應一個 0–1 的 <code>Probability</code>。</li>
+      </ul>
+    </section>
+
+    <section data-contract-section="methodology">
+      <h2>模型與驗證設計</h2>
+      <p>首先以固定亂數種子做 80/20 分層切分。在 80% 訓練部分內，以 3-fold StratifiedKFold 評估八組隨機抽樣參數；搜尋指標固定為 ROC-AUC。選出最佳模型後才對完全隔離的 20% 留出集計算一次 AUC。最後使用完整 150,000 筆資料重訓並預測 Kaggle 測試集。</p>
+      <p>HistGradientBoosting 適合非線性表格資料，可原生處理 NaN，且不需要 StandardScaler。搜尋比較 learning rate、葉節點數、葉節點最小樣本、L2 正則化與 class weight。</p>
+      <pre><code>{
+  "min_samples_leaf": 50,
+  "max_leaf_nodes": 15,
+  "learning_rate": 0.03,
+  "l2_regularization": 5.0,
+  "class_weight": null
+}</code></pre>
+    </section>
+
+    <section data-contract-section="limitations-uncertainty-and-robustness-checks">
+      <h2>限制、不確定性與穩健性檢查</h2>
+      <ul>
+        <li><strong>驗證穩健性：</strong>最佳 CV AUC 為 0.863937，留出 AUC 為 0.868563；差距小，但仍只是單一固定留出切分。</li>
+        <li><strong>機率校準：</strong>AUC 只衡量排序，不能保證 20% 預測機率就等於 20% 實際風險。</li>
+        <li><strong>時間外推：</strong>資料沒有可用的時間欄位，無法驗證跨年度信用環境變化或資料漂移。</li>
+        <li><strong>特殊值：</strong>逾期次數欄位存在 96、98 等罕見極端值；目前保留給樹模型學習，尚未與顯式清理策略比較。</li>
+        <li><strong>解釋界線：</strong>Permutation importance 反映模型依賴度，不能作為個人信用決策或因果依據。</li>
+      </ul>
+    </section>
+
+    <section data-contract-section="recommended-next-steps">
+      <h2>下一步</h2>
+      <ol>
+        <li>上傳 <code>outputs/submission.csv</code>，保存 Kaggle Public/Private 分數與截圖。</li>
+        <li>以 repeated stratified CV 或多個亂數種子量化 AUC 的變異範圍。</li>
+        <li>若要支援實際授信決策，加入機率校準、誤判成本與門檻分析。</li>
+      </ol>
+    </section>
+
+    <section data-contract-section="further-questions">
+      <h2>尚待回答的問題</h2>
+      <p>對 96／98 特殊逾期值建立指標特徵，是否能在不增加過度擬合的前提下改善 leaderboard AUC？若有實際授信成本，最佳決策門檻又會如何改變？</p>
+    </section>
+  </main>
+</body>
+</html>
